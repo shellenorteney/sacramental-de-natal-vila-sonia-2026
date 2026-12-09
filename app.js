@@ -3,6 +3,26 @@ const byId = id => document.getElementById(id);
 const panel = byId("detail");
 let selected = null, selectedMode = "ouvir", cleanup = () => {};
 const rememberedVoice = {};
+const SCORE_TIMES = {
+  "noite-feliz": {
+    times: [2.8,5.58,8.36,11.18,14,16.8,19.62,22.48,25.28,28.06,30.94,33.66,36.52,39.34,42.18,44.98,47.8,50.62,53.5,56.22,59.02,61.88,64.68,67.48,70.26,73.14,75.92,78.72,81.58,84.36,87.18,90.02,92.82,95.6,98.42,101.2,104.08,106.88,109.58,112.42,115.26,118.12,120.88,123.68,126.54,129.34,132.12,135,137.82,140.56,143.4,146.24,149.06,151.86,154.68,157.46,160.3,163.1,165.96,168.66,171.5,174.25,177.05,179.94,182.82,185.66,188.42,191.24,194.06,196.94,199.62,202.44,205.28,208.1,210.9,213.72,216.56,219.4,222.1,225,227.74,230.64,236.24,239,241.86,244.6,247.46,250.24,253.08,255.88,258.74,261.5,264.32,267.14,270,272.74,275.58,278.42,281.28,283.98,286.9,289.72,292.5,295.2,298.1,300.9,303.84],
+    starts: [1,21,41,60,72,93]
+  },
+  "estrela": {
+    times: [4.54,8.64,12.72,16.8,20.86,25,29.08,33.18,37.26,41.34,45.46,49.54,51.58,55.62,59.74,63.84,67.94,72,76.12,80.14,84.32,88.38,92.5,96.58,100.68,104.78,108.86,112.92,117.02,121.1,125.18,127.24,131.34,135.42,139.52,143.62,147.7,151.78,155.88,160.02,164.1,168.16,172.54,176.98,179.08,183.18,187.3,191.48,195.8],
+    starts: [1,11,17,27,36,42]
+  }
+};
+function showScore(song, area) {
+  if (song.group === "coral") {
+    showListen(song,area,true);
+    area.append(el("p","Se você estiver com a partitura da cantata, acompanhe pela página e pelo número do compasso acima.","bodycopy"));
+    return;
+  }
+  area.append(el("p","Abra a partitura no hinário oficial. A contagem sincronizada está disponível nos arranjos do coral.","bodycopy"));
+  if (song.lyricsLink) area.append(link("Ver partitura no hinário",song.lyricsLink,true));
+}
+
 function el(tag, text, cls) {
   const node = document.createElement(tag);
   if (text) node.textContent = text;
@@ -51,7 +71,7 @@ function render(song, mode) {
   const header = el("p",song.group === "coral" ? "ENSAIO DO CORAL" : "APRESENTAÇÃO EM GRUPO","overline");
   const title = el("h2",song.title);
   const rail = el("div","","detail-nav"); rail.setAttribute("aria-label","Modo de ensaio");
-  for (const [key,label] of [["ouvir","Ouvir"],["letra","Só a letra"]]) {
+  for (const [key,label] of [["ouvir","Ouvir"],["letra","Só a letra"],["partitura","Partitura"]]) {
     const tab = button(label,() => select(song,key));
     tab.setAttribute("aria-pressed",String(key===mode)); rail.append(tab);
   }
@@ -59,6 +79,7 @@ function render(song, mode) {
   const back = el("a","↑ Voltar às músicas","back-list"); back.href="#"+song.group;
   panel.replaceChildren(header,title,el("p",song.credit,"subtle"),rail,content,back);
   if (mode === "letra") return showLyrics(song,content);
+  if (mode === "partitura") return showScore(song,content);
   showListen(song,content);
 }
 function showLyrics(song, area) {
@@ -84,10 +105,10 @@ function showLyrics(song, area) {
   if (!song.lyricsText && !song.lyricsFile && !song.lyricsLink)
     area.append(el("p","A letra do arranjo ainda não foi adicionada.","hint"));
 }
-function showListen(song,area) {
+function showListen(song,area,compass=false) {
   const tracks = song.voices.length ? song.voices : (song.recording ? [["Gravação oficial",song.recording]] : []);
   if (song.note) area.append(el("p",song.note,"bodycopy"));
-  if (tracks.length) makePlayer(song,area,tracks);
+  if (tracks.length) makePlayer(song,area,tracks,compass);
   if (song.listen) {
     const remote = el("div","","remote");
     remote.append(link(song.listenLabel || "Ouvir na fonte",song.listen,!tracks.some(x=>x[1])));
@@ -96,7 +117,7 @@ function showListen(song,area) {
   }
   if (!song.listen && !tracks.length) area.append(el("p","O áudio ainda não foi adicionado.","hint"));
 }
-function makePlayer(song,area,tracks) {
+function makePlayer(song,area,tracks,compass) {
   const voices = el("div","","voice-list"); voices.setAttribute("aria-label","Faixas de áudio");
   const audio = el("audio"); audio.controls = true; audio.preload = "metadata";
   audio.setAttribute("aria-label","Áudio de ensaio");
@@ -109,30 +130,19 @@ function makePlayer(song,area,tracks) {
   }
   speedLabel.append(speed);
   speed.addEventListener("change",() => { audio.playbackRate = Number(speed.value); });
-  let start = null, end = null;
-  const timeLabel = s => Math.floor(s/60) + ":" + String(Math.floor(s%60)).padStart(2,"0");
-  const begin = button("Marcar início",() => {
-    start = audio.currentTime; end = null;
-    status.textContent = "Início marcado em " + timeLabel(start) + ". Marque o fim do trecho.";
-  });
-  const finish = button("Marcar fim",() => {
-    if (start === null) { status.textContent = "Marque o início primeiro."; return; }
-    if (audio.currentTime < start + 0.5) { status.textContent = "Escolha um fim depois do início."; return; }
-    end = audio.currentTime;
-    status.textContent = "Repetindo de " + timeLabel(start) + " a " + timeLabel(end) + ".";
-    audio.currentTime = start;
-  });
-  const reset = button("Limpar repetição",() => { start = end = null; status.textContent = ""; });
-  controls.append(speedLabel,begin,finish,reset);
-  audio.addEventListener("timeupdate",() => {
-    if (end !== null && audio.currentTime >= end) audio.currentTime = start;
-  });
-  audio.addEventListener("ended",() => {
-    if (end !== null && start !== null) {
-      audio.currentTime = start;
-      audio.play().catch(() => {});
-    }
-  });
+  controls.append(speedLabel);
+  const counter = el("p","","hint");
+  const score = compass ? SCORE_TIMES[song.id] : null;
+  let synchronized = false;
+  function updateCounter() {
+    if (!score) return;
+    if (!synchronized) { counter.textContent = "Esta faixa de referência não tem contagem sincronizada."; return; }
+    const beat = score.times.findLastIndex(t => t <= audio.currentTime + 0.05) + 1;
+    const page = score.starts.findLastIndex(n => n <= beat) + 1;
+    counter.textContent = beat ? "Compasso " + beat + " · Página " + page + " da partitura" : "Antes do compasso 1 · Página 1 da partitura";
+  }
+  audio.addEventListener("timeupdate", updateCounter);
+  audio.addEventListener("seeked", updateCounter);
   const states = tracks.map(([label], index) => {
     const b = button(label,() => changeTrack(index));
     b.setAttribute("aria-pressed","false");voices.append(b);return b;
@@ -144,7 +154,8 @@ function makePlayer(song,area,tracks) {
     audio.removeAttribute("src");
     audio.load();
     audio.playbackRate = Number(speed.value);
-    start = end = null;
+    synchronized = Boolean(source && !source.startsWith("https:"));
+    updateCounter();
     states.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));
     audio.hidden = controls.hidden = !source;
     audio.setAttribute("aria-label","Áudio de ensaio: "+name);
@@ -155,7 +166,9 @@ function makePlayer(song,area,tracks) {
     if (audio.getAttribute("src")) status.textContent = "Não foi possível carregar esta faixa. Confira sua conexão ou tente a fonte alternativa, se disponível.";
   });
   cleanup = () => {audio.pause();audio.removeAttribute("src");audio.load();};
-  area.append(voices,audio,controls,status);
+  area.append(voices,audio);
+  if (score) area.append(counter);
+  area.append(controls,status);
   const available = song.group === "coral" ? 0 : tracks.findIndex(t=>t[1]);
   changeTrack(rememberedVoice[song.id] ?? (available < 0 ? 0 : available));
 }
@@ -163,7 +176,7 @@ function makePlayer(song,area,tracks) {
 function readHash() {
   const [id, mode] = location.hash.slice(1).split("/");
   const song = MUSICAS.find(s=>s.id===id);
-  if (song) render(song,mode==="letra"?"letra":"ouvir");
+  if (song) render(song,["letra","partitura"].includes(mode)?mode:"ouvir");
   else if (!selected || !["coral","grupos","ensaios"].includes(id)) render(null,"ouvir");
 }
 window.addEventListener("popstate",readHash);
