@@ -20,7 +20,11 @@ function showScore(song, area) {
     return;
   }
   area.append(el("p","Abra a partitura no hinário oficial. A contagem sincronizada está disponível nos arranjos do coral.","bodycopy"));
-  if (song.lyricsLink) area.append(link("Ver partitura no hinário",song.lyricsLink,true));
+  const officialPdf = {
+    emanuel: "https://assets.churchofjesuschrist.org/4u/w4/4uw40c0zch0obygt9c3shtvqogd4mld0cxgc9x9z/o_come_o_come_emmanuel.pdf",
+    menino: "https://assets.churchofjesuschrist.org/58/9f/589fedbe0cb311efb8f9eeeeac1e6f4bd4ca924c/what_child_is_this.pdf"
+  }[song.id];
+  if (officialPdf) area.append(link("Abrir partitura oficial (PDF)",officialPdf,true));
 }
 
 function el(tag, text, cls) {
@@ -137,8 +141,8 @@ function makePlayer(song,area,tracks,compass) {
   function updateCounter() {
     if (!score) return;
     if (!synchronized) { counter.textContent = "Esta faixa de referência não tem contagem sincronizada."; return; }
-    const beat = score.times.findLastIndex(t => t <= audio.currentTime + 0.05) + 1;
-    const page = score.starts.findLastIndex(n => n <= beat) + 1;
+    const beat = score.times.reduce((i,t,j) => t <= audio.currentTime + 0.05 ? j : i, -1) + 1;
+    const page = score.starts.reduce((i,n,j) => n <= beat ? j : i, -1) + 1;
     counter.textContent = beat ? "Compasso " + beat + " · Página " + page + " da partitura" : "Antes do compasso 1 · Página 1 da partitura";
   }
   audio.addEventListener("timeupdate", updateCounter);
