@@ -63,13 +63,23 @@ function render(song, mode) {
 }
 function showLyrics(song, area) {
   if (song.lyricsText) area.append(el("p",song.lyricsText,"lyric-text"));
-  if (song.lyricsFile) {
-    const a = link("Abrir a letra",song.lyricsFile,true);
-    area.append(a);
-  }
+  if (song.lyricsFile) area.append(link("Abrir a letra",song.lyricsFile,true));
   if (song.lyricsLink) {
-    if (song.lyricsHint) area.append(el("p",song.lyricsHint,"bodycopy"));
-    area.append(link(song.lyricsLabel || "Abrir a letra",song.lyricsLink,true));
+    const source = new URL(song.lyricsLink);
+    const isHymnal = source.protocol === "https:" && source.hostname === "www.churchofjesuschrist.org";
+    if (isHymnal && !song.lyricsText && !song.lyricsFile) {
+      if (source.pathname.includes("/hymns-for-home-and-church/")) source.hash = "lyrics-tab";
+      const frame = el("iframe");
+      frame.title = "Letra no hinário oficial: " + song.title;
+      frame.referrerPolicy = "no-referrer";
+      frame.style.cssText = "display:block;width:100%;height:clamp(380px,66vh,620px);border:1px solid var(--line);border-radius:10px;background:white;margin:12px 0";
+      frame.src = source.href;
+      if (song.id === "noite-feliz" && song.lyricsHint) area.append(el("p",song.lyricsHint,"subtle"));
+      area.append(frame,link("Abrir no hinário se não carregar",song.lyricsLink));
+    } else {
+      if (song.lyricsHint) area.append(el("p",song.lyricsHint,"bodycopy"));
+      area.append(link(song.lyricsLabel || "Abrir a letra",song.lyricsLink,true));
+    }
   }
   if (!song.lyricsText && !song.lyricsFile && !song.lyricsLink)
     area.append(el("p","A letra do arranjo ainda não foi adicionada.","hint"));
