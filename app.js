@@ -9,8 +9,7 @@ function node(name,text,cls){const e=document.createElement(name);if(text)e.text
 function btn(label,action,cls="button"){const b=node("button",label,cls);b.type="button";b.addEventListener("click",action);return b;}
 function link(label,href,cls="button"){const a=node("a",label,cls);a.href=href;if(href.startsWith("https:")){a.target="_blank";a.rel="noopener noreferrer";}return a;}
 const summaries={
- "noite-feliz":"Coral · 1ª estrofe: mulheres em uníssono; 2ª: homens em uníssono; 3ª: divisão de vozes",
- estrela:"Coral · mulheres no início, depois todos",
+
  maria:"Moças · material em breve"
 };
 function openCard(song,fromLink=false){
@@ -127,7 +126,15 @@ function renderLyrics(song){
    b.append(node("h3",title),node("p",content,"verse"));pane.append(b);blocks.push(b);
   }
  }
- if(!blocks.length)pane.append(node("p",text,"verse"));
+ if(song.id==="estrela"){
+  const labels=[...text.matchAll(/^(Mulheres|Todos)[ \t]*$/gmu)];
+  for(const [i,m] of labels.entries()){
+   const section=node("div",null,"stanza");
+   section.append(node("h3",m[1]),node("p",text.slice(m.index+m[0].length,labels[i+1]?.index).trim(),"verse"));
+   pane.append(section);
+  }
+  if(!labels.length)pane.append(node("p",text,"verse"));
+ }else if(!blocks.length)pane.append(node("p",text,"verse"));
  let last=0;
  return {element:pane,highlight(mark){
   const id=mark.intro?0:(mark.verse||0);
