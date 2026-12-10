@@ -1,13 +1,13 @@
 // Para publicar faixas de ensaio autorizadas, substitua null por um caminho
 // relativo a esta pasta, por exemplo "./noite-feliz-soprano.mp3".
 const MUSICAS = [
- { id:"noite-feliz", group:"coral", title:"Noite Feliz", credit:"Coral · quatro vozes",
+ { id:"noite-feliz", group:"coral", title:"Noite Feliz", credit:"Coral · uníssono nas duas primeiras estrofes",
    voices:[["Soprano","./noite-feliz-soprano.mp3"],["Contralto","./noite-feliz-contralto.mp3"],["Tenor","./noite-feliz-tenor.mp3"],["Baixo","./noite-feliz-baixo.mp3"],["Acompanhamento","./noite-feliz-acomp.mp3"],["Piano do hinário (referência)","https://assets.churchofjesuschrist.org/1a/a2/1aa2d5a7fc8099464d49c929df721a76383e2c9e/silent_night.mp3"]],
-   note:"O arranjo da cantata tem guias de soprano, contralto, tenor, baixo e acompanhamento.",
+   note:"1ª estrofe: mulheres em uníssono. 2ª estrofe: homens em uníssono. 3ª estrofe: divisão de vozes. As faixas abaixo são guias da cantata.",
    listen:"https://www.churchofjesuschrist.org/media/music/songs/silent-night?lang=por",
    listenLabel:"Abrir a Biblioteca de Música",
    listenHint:"Versão de referência da Igreja. Pode ser diferente do arranjo do coral.",
-   lyricsText:"Calmo\n\n1ª estrofe · Mulheres\nNoite feliz! Noite feliz!\nÓ Senhor, Deus de amor\nPobrezinho nasceu em Belém;\nEis na lapa Jesus, nosso bem;\nDorme em paz, Ó Jesus!\nDorme em paz, Ó Jesus!\n\n2ª estrofe · Homens\nNoite feliz! Noite feliz!\nÓ Jesus, Deus da luz,\nQuão afável é teu coração\nPois quiseste nascer nosso irmão\nE a nós todos salvar!\nE a nós todos salvar!\n\n3ª estrofe · Divisão de vozes\nNoite feliz! Noite feliz!\nEis no ar, vêm cantar\nAos pastores os anjos do céu,\nAnunciando a vinda de Deus\nDe Jesus Salvador!\nDe Jesus Salvador!" },
+   lyricsText:"Calmo\n\n1ª estrofe · Mulheres em uníssono\nNoite feliz! Noite feliz!\nÓ Senhor, Deus de amor\nPobrezinho nasceu em Belém;\nEis na lapa Jesus, nosso bem;\nDorme em paz, Ó Jesus!\nDorme em paz, Ó Jesus!\n\n2ª estrofe · Homens em uníssono\nNoite feliz! Noite feliz!\nÓ Jesus, Deus da luz,\nQuão afável é teu coração\nPois quiseste nascer nosso irmão\nE a nós todos salvar!\nE a nós todos salvar!\n\n3ª estrofe · Divisão de vozes\nNoite feliz! Noite feliz!\nEis no ar, vêm cantar\nAos pastores os anjos do céu,\nAnunciando a vinda de Deus\nDe Jesus Salvador!\nDe Jesus Salvador!" },
  { id:"estrela", group:"coral", title:"A Estrela Ainda Vai Iluminar", credit:"Coral · três vozes",
    voices:[["Soprano","./estrela-soprano.mp3"],["Contralto","./estrela-contralto.mp3"],["Voz masculina","./estrela-masculina.mp3"],["Todas as vozes","./estrela-todas.mp3"],["Acompanhamento","./estrela-acomp.mp3"]],
    note:"Neste arranjo a voz masculina é uma faixa só, sem separação de tenor e baixo.",

@@ -4,18 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#172f2a">
-<meta name="description" content="Quatro músicas para ensaiar o Natal da Ala Vila Sônia.">
-<title>Sacramental de Natal Vila Sônia 2026 | Ensaios</title>
+<meta name="description" content="Cronograma completo e músicas para ensaiar o Natal da Ala Vila Sônia.">
+<title>Sacramental de Natal Vila Sônia 2026 | Cronograma e ensaios</title>
 <link rel="stylesheet" href="style.css">
-<script defer src="musicas.js?v=letras-vila-sonia"></script>
+<style>
+.hero-actions{display:flex;flex-wrap:wrap;gap:.65rem;margin-top:1rem}
+.hero-actions a{padding:.7rem 1rem;min-height:44px}
+.hero-actions a:first-child{background:var(--gold);color:var(--pine);border-color:var(--gold)}
+.program{padding-top:1.1rem;padding-bottom:2.8rem}
+.program h2{font-size:clamp(1.8rem,4vw,2.5rem);margin:.35rem 0 .55rem}
+.program-intro{color:var(--soft);margin-bottom:1rem}
+.program-order{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.program-order li{display:grid;grid-template-columns:4.7rem minmax(0,1fr) auto;align-items:center;gap:.6rem 1rem;border-bottom:1px solid var(--line);padding:.85rem 0}
+.program-number{color:var(--gold-dark);font-weight:750;font-size:.85rem;align-self:start}
+.program-order h3{font-size:1.25rem;margin-bottom:.28rem}
+.program-order p{font-size:.94rem;color:var(--soft)}
+.program-link{min-height:44px}
+@media(max-width:540px){.program-order li{grid-template-columns:3.45rem minmax(0,1fr);gap:.45rem .65rem}.program-link{grid-column:2;justify-self:start}}
+</style>
+<script defer src="musicas.js?v=cronograma-2026"></script>
 <script defer src="app.js?v=partitura-3"></script>
 </head>
 <body>
 <a class="skip" href="#ensaios">Pular para os ensaios</a>
 <header class="masthead">
-  <div class="wrap top"><a href="#" class="brand"><span aria-hidden="true">✦</span> Há um Lugar</a><span class="year">Ala Vila Sônia <b>·</b> 2026</span></div>
+  <div class="wrap top"><a href="#" class="brand"><span aria-hidden="true">✦</span> Você Tem Espaço para o Senhor?</a><span class="year">Ala Vila Sônia <b>·</b> 2026</span></div>
   <div class="wrap hero">
-    <div class="hero-text"><p class="overline">SACRAMENTAL ESPECIAL DE NATAL</p><h1>Ensaios de Natal</h1><p>Escolha a música, ouça sua parte e acompanhe a letra. No seu ritmo.</p></div>
+    <div class="hero-text"><p class="overline">SACRAMENTAL ESPECIAL DE NATAL</p><h1>Ensaios de Natal</h1><p>Confira a ordem completa e pratique sua parte.</p><nav class="hero-actions" aria-label="Atalhos"><a class="button" href="#cronograma">Ver cronograma</a><a class="button" href="#ensaios">Ir para os ensaios</a></nav></div>
     <svg class="star-art" width="290" height="180" viewBox="0 0 290 180" fill="none" aria-hidden="true">
       <circle cx="157" cy="87" r="66" stroke="#edcf8d" opacity=".22"/>
       <circle cx="157" cy="87" r="52" stroke="#edcf8d" opacity=".32"/>
@@ -33,7 +48,36 @@
  </div>
  <section id="detail" class="detail" tabindex="-1" aria-label="Área de ensaio"></section>
 </main>
-<footer class="wrap foot"><span>✦ &nbsp; Há um Lugar</span><span>Material de ensaio · Ala Vila Sônia</span></footer>
+<section id="cronograma" class="wrap program" aria-labelledby="program-title">
+  <p class="overline">ORDEM DA APRESENTAÇÃO</p>
+  <h2 id="program-title">Cronograma completo</h2>
+  <p class="program-intro">O prelúdio vem antes da reunião. As sete apresentações começam após o sacramento.</p>
+  <ol class="program-order">
+    <li><span class="program-number">Prelúdio</span><div><h3>Se Eu Estivesse Lá</h3><p><strong>Primária</strong> · Antes da reunião</p></div></li>
+    <li><span class="program-number">01</span><div><h3>Ó, vem; ó, vem, Emanuel</h3><p><strong>Homens</strong> · Esperanças · Isaías 9:6</p></div><a class="button program-link" href="#emanuel/ouvir" data-ensaio="emanuel" aria-label="Ensaiar Ó, vem; ó, vem, Emanuel">Ensaiar</a></li>
+    <li><span class="program-number">02</span><div><h3>Maria, Tu Sabias?</h3><p><strong>Moças</strong> · Planos · Lucas 1:38</p></div></li>
+    <li><span class="program-number">03</span><div><h3>Noite Feliz</h3><p><strong>Coral</strong> · Lar · Lucas 2:7</p><p>1ª estrofe: mulheres em uníssono. 2ª: homens em uníssono. 3ª: divisão de vozes.</p></div><a class="button program-link" href="#noite-feliz/ouvir" data-ensaio="noite-feliz" aria-label="Ensaiar Noite Feliz">Ensaiar</a></li>
+    <li><span class="program-number">04</span><div><h3>Quem é o Menino?</h3><p><strong>Mulheres</strong> · Fé · João 1:14</p></div><a class="button program-link" href="#menino/ouvir" data-ensaio="menino" aria-label="Ensaiar Quem é o Menino?">Ensaiar</a></li>
+    <li><span class="program-number">05</span><div><h3>Mundo Feliz, Nasceu Jesus</h3><p><strong>Congregação</strong> · Alegria · Lucas 2:10</p></div></li>
+    <li><span class="program-number">06</span><div><h3>A Estrela Ainda Vai Iluminar</h3><p><strong>Coral</strong> · Caminho · João 8:12</p><p>Antes da música: participação especial da Marta (1 min e 30 s).</p></div><a class="button program-link" href="#estrela/ouvir" data-ensaio="estrela" aria-label="Ensaiar A Estrela Ainda Vai Iluminar">Ensaiar</a></li>
+    <li><span class="program-number">07</span><div><h3>Você Tem Espaço para o Senhor?</h3><p><strong>Missionários</strong> · Coração · Apocalipse 3:20</p></div></li>
+  </ol>
+</section>
+<footer class="wrap foot"><span>✦ &nbsp; Você Tem Espaço para o Senhor?</span><span>Material de ensaio · Ala Vila Sônia</span></footer>
 <noscript><p class="wrap">Ative o JavaScript para usar o player e escolher as músicas.</p></noscript>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll(".program-link").forEach(anchor => {
+    anchor.addEventListener("click", event => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+      const song = MUSICAS.find(item => item.id === anchor.dataset.ensaio);
+      if (!song) return;
+      event.preventDefault();
+      select(song, "ouvir");
+      if (innerWidth > 690) document.getElementById("ensaios").scrollIntoView({block:"start"});
+    });
+  });
+});
+</script>
 </body>
 </html>
