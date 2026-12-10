@@ -26,6 +26,7 @@ for(const song of SONGS){
  const head=node("summary");
  const lane=node("span");
  lane.append(node("span",song.number+" · "+song.title,"song-title"),node("span",summaries[song.id]||song.group,"song-group"));
+ if(song.programNote)lane.append(node("span",song.programNote,"song-group"));
  const arrow=node("span",null,"arrow");arrow.setAttribute("aria-hidden","true");
  head.append(lane,arrow);
  const content=node("div",null,"practice");card.append(head,content);li.append(card);
