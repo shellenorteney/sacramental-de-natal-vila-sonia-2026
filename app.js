@@ -18,7 +18,7 @@ function openCard(song,fromLink=false){
  if(!card.open)card.open=true;
  for(const [id,other] of cards)if(id!==song.id)other.open=false;
  if(current!==song){panel=card.querySelector(".practice");display(song);}
- if(!fromLink&&location.hash!=="#"+song.id+"/partitura")history.replaceState(null,"","#"+song.id+"/partitura");
+
 }
 for(const song of SONGS){
  const li=node("li");
@@ -34,7 +34,7 @@ for(const song of SONGS){
   if(card.open)openCard(song);
   else if(current===song){
    dispose();dispose=()=>{};current=null;content.replaceChildren();
-   if(location.hash.slice(1).split("/")[0]===song.id)history.replaceState(null,"","#ensaios");
+
   }else content.replaceChildren();
  });
  $("song-list").append(li);cards.set(song.id,card);
@@ -45,7 +45,7 @@ function display(song){
  panel.replaceChildren();
  if(song.pending){panel.append(node("p",song.pending,"muted"));return;}
  if(song.youtube){
-  panel.append(node("p",song.lyrics,"verse"));
+  panel.append(renderLyrics(song).element);
   const iframe=node("iframe",null,"yt");
   iframe.src="https://www.youtube-nocookie.com/embed/"+song.youtube;
   iframe.title="Gravação de "+song.title+" no YouTube";
@@ -55,6 +55,21 @@ function display(song){
   return;
  }
  const score=makeScore(song);
+ const reading=song.lyrics?renderLyrics(song):null;
+ const view=node("div",null,"reading");
+ if(song.score==="estrela")view.append(score.element);
+ if(song.pdf){
+  view.classList.add(reading||song.id==="mundo-feliz"?"reading-with-score":"reading-score");
+  view.append(score.element);
+ }
+ if(reading)view.append(reading.element);
+ if(song.id==="mundo-feliz"){
+  const holder=node("section",null,"official-reading");
+  const f=node("iframe",null,"official-text"); f.src=MUNDO_READING; f.title="Letra oficial de Mundo Feliz, Nasceu Jesus";
+  f.setAttribute("sandbox","allow-scripts allow-same-origin");
+  f.referrerPolicy="strict-origin-when-cross-origin"; holder.append(f);view.append(holder);
+ }
+ panel.append(view);
  const audioBox=node("div",null,"audio-box");
  const audio=node("audio");audio.controls=true;audio.preload="metadata";
  const status=node("p",null,"note");status.setAttribute("role","status");
@@ -75,8 +90,12 @@ function display(song){
   });
   audioBox.append(row);
  }
- audioBox.append(audio,status);panel.append(score.element,audioBox);
- function update(){score.follow(position(song,song.tracks[track][2],audio.currentTime));}
+ audioBox.append(audio,status);panel.append(audioBox);
+ function update(){
+  const mark=position(song,song.tracks[track][2],audio.currentTime);
+  score.follow(mark);
+  if(reading)reading.highlight(mark,audio.currentTime);
+ }
  function frame(){update();if(!audio.paused&&!audio.ended)raf=requestAnimationFrame(frame);}
  function useTrack(n){
   cancelAnimationFrame(raf);audio.pause();track=n;status.textContent="";
@@ -89,6 +108,33 @@ function display(song){
  audio.addEventListener("error",()=>{if(audio.getAttribute("src"))status.textContent="Não consegui carregar o áudio. Confira a conexão ou abra a fonte oficial.";});
  useTrack(0);
  dispose=()=>{cancelAnimationFrame(raf);score.close();audio.pause();audio.removeAttribute("src");audio.load();};
+}
+function renderLyrics(song){
+ const pane=node("div",null,"lyric-pane");
+ pane.setAttribute("role","region");
+ pane.setAttribute("aria-label","Letra de "+song.title);
+ pane.setAttribute("tabindex","0");
+ let text=song.lyrics.trim();
+ const blocks=[];
+ if(["noite-feliz","emanuel","menino"].includes(song.id)){
+  text=text.replace(/^(Calmo|Só homens|Só mulheres)\s*\n+/u,"");
+  const pattern=/^(\d)(?:ª estrofe[^\n]*|\.)[ \t]*$/gmu;
+  const matches=[...text.matchAll(pattern)];
+  for(const [i,m] of matches.entries()){
+   const content=text.slice(m.index+m[0].length,matches[i+1]?.index).trim();
+   const b=node("div",null,"stanza");
+   const title=song.id==="noite-feliz"?m[0]:m[1]+"ª estrofe";
+   b.append(node("h3",title),node("p",content,"verse"));pane.append(b);blocks.push(b);
+  }
+ }
+ if(!blocks.length)pane.append(node("p",text,"verse"));
+ let last=0;
+ return {element:pane,highlight(mark){
+  const id=mark.intro?0:(mark.verse||0);
+  if(!blocks.length||id===last)return;
+  last=id;blocks.forEach((b,i)=>b.classList.toggle("playing-stanza",i+1===id));
+  if(id>0&&blocks[id-1])pane.scrollTop=blocks[id-1].offsetTop-8;
+ }};
 }
 function position(song,key,t){
  if(key==="estrela"){
@@ -143,7 +189,7 @@ function cache(mode,key,blob){
  });
 }
 function makeScore(song){
- const element=node("section");element.setAttribute("aria-label","Partitura de "+song.title);
+ const element=node("section",null,"inline-score");element.setAttribute("aria-label","Partitura de "+song.title);
  const win=node("div",null,"score-window");
  const viewport=node("div",null,"score-viewport"+(song.score==="estrela"?" multi":""));
  const canvas=node("canvas");canvas.hidden=true;
@@ -160,10 +206,8 @@ function makeScore(song){
   if(!active||doc)return;
   if(song.pdf&&iframe&&navigator.pdfViewerEnabled!==false){
    iframe.src=song.pdf+"#toolbar=0&navpanes=0&view=FitH";iframe.hidden=false;win.hidden=false;
-  }else if(song.pdf){
-   explanation.replaceChildren(link("Partitura no hinário",song.pdf,"sheet-link"));
   }else{
-   explanation.textContent="Use a partitura da cantata entregue ao coral.";
+   element.hidden=true;
   }
  }
  async function openPdf(content,source){
@@ -185,7 +229,7 @@ function makeScore(song){
    if(!active||token!==gen){newDoc.destroy();return;}
    if(doc)doc.destroy();
    doc=newDoc;offset=localOffset;drawn=0;lastLine=null;
-   win.hidden=false;if(iframe){iframe.hidden=true;iframe.removeAttribute("src");}
+   element.hidden=false;win.hidden=false;if(iframe){iframe.hidden=true;iframe.removeAttribute("src");}
    explanation.textContent="";
    follow(last||{page:1,intro:true});
   }catch(_){
