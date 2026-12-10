@@ -43,14 +43,14 @@ function display(song){
  dispose();dispose=()=>{};current=song;
  panel.replaceChildren();
  if(song.pending){panel.append(node("p",song.pending,"muted"));return;}
- if(song.youtube){
+ if(song.audioOnly){
   panel.append(renderLyrics(song).element);
-  const iframe=node("iframe",null,"yt");
-  iframe.src="https://www.youtube-nocookie.com/embed/"+song.youtube;
-  iframe.title="Gravação de "+song.title+" no YouTube";
-  iframe.loading="lazy";iframe.allowFullscreen=true;
-  iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.allow="accelerometer; encrypted-media; picture-in-picture; web-share";
-  panel.append(iframe);
+  if(song.audio){
+   const player=node("audio");player.controls=true;player.preload="metadata";player.src=song.audio;
+   player.setAttribute("aria-label","Áudio de ensaio de "+song.title);
+   dispose=()=>{player.pause();player.removeAttribute("src");player.load();};
+   panel.append(player);
+  }else panel.append(node("p","Áudio de ensaio em breve.","note"));
   return;
  }
  const score=makeScore(song);
