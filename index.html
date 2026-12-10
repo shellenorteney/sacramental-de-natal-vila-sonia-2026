@@ -3,49 +3,27 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f4ecdb">
-<meta name="description" content="Cronograma e material de ensaio da Sacramental de Natal da Ala Vila Sônia.">
+<meta name="description" content="Ordem das músicas, partituras e áudios da Sacramental de Natal da Ala Vila Sônia.">
 <title>Você tem espaço para o Senhor? | Ensaios de Natal</title>
-<link rel="stylesheet" href="style.css?v=natal-26-2">
-<script defer src="musicas.js?v=natal-26-2"></script>
-<script defer src="app.js?v=natal-26-2"></script>
+<link rel="stylesheet" href="style.css?v=lista-simples">
+<script defer src="musicas.js?v=lista-simples"></script>
+<script defer src="app.js?v=lista-simples"></script>
 </head>
 <body>
-<a href="#ensaios" class="skip">Pular para os ensaios</a>
-<header class="hero">
-  <div class="wrap hero-inner">
-    <div class="hero-copy">
-      <p class="eyebrow">Sacramental Especial de Natal · 2026</p>
-      <h1>Você tem <em>espaço</em> para o Senhor?</h1>
-      <p class="subtitle">Ala Vila Sônia</p>
-      <p class="intro">Escolha sua música e acompanhe a partitura enquanto ouve. No seu ritmo.</p>
-      <nav aria-label="Atalhos"><a class="button primary" href="#ensaios">Escolher música</a><a class="button" href="#cronograma">Ver cronograma</a></nav>
-    </div>
-    <svg class="hero-art" viewBox="0 0 340 320" role="img" aria-label="Uma porta aberta para a noite estrelada">
-      <defs><linearGradient id="night" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#142a37"/><stop offset="1" stop-color="#42524b"/></linearGradient><linearGradient id="wood" x2="1" y2=".4" gradientUnits="objectBoundingBox"><stop stop-color="#a47640"/><stop offset="1" stop-color="#4b3c29"/></linearGradient></defs>
-      <ellipse cx="182" cy="285" rx="130" ry="24" fill="#b19a702e"/>
-      <path d="M87 279V128a91 91 0 0 1 182 0v151z" fill="url(#night)" stroke="#89744e" stroke-width="13"/>
-      <path d="M96 244 151 212 201 227 268 197v82H94z" fill="#6a7259"/>
-      <path d="m111 261 76-28 81 5v40H110z" fill="#c5a771"/>
-      <path d="M91 282 41 252V130c0-47 24-60 50-87z" fill="url(#wood)" stroke="#6d542f" stroke-width="4"/>
-      <path d="M56 129v114m18-132v145" stroke="#dab475" stroke-width="2" opacity=".6"/>
-      <path d="M221 84q1 24 23 26-22 1-23 24-2-23-24-24 22-2 24-26z" fill="#ffdc8a"/>
-      <circle cx="174" cy="154" r="2" fill="#f2d395"/><circle cx="249" cy="151" r="2" fill="#f2d395"/>
-    </svg>
-  </div>
-</header>
-<main class="wrap">
-  <section id="ensaios" aria-labelledby="ensaios-title">
-    <p class="eyebrow">Material de ensaio</p><h2 id="ensaios-title">Escolha a música</h2>
-    <div class="song-grid" id="song-list"></div>
-    <section id="detail" class="practice" aria-label="Área de ensaio" tabindex="-1"></section>
-  </section>
-  <section id="cronograma" class="program" aria-labelledby="program-title">
-    <p class="eyebrow">Ordem da apresentação</p><h2 id="program-title">Cronograma completo</h2>
-    <p class="muted">O prelúdio vem antes da reunião. As sete apresentações começam após o sacramento.</p>
-    <ol id="program-list"></ol>
+<a href="#ensaios" class="skip">Pular para a lista de hinos</a>
+<header class="masthead"><div class="wrap">
+  <p class="eyebrow">Sacramental Especial de Natal · 2026</p>
+  <h1>Você tem espaço para o Senhor?</h1>
+  <p class="subtitle">Ala Vila Sônia</p>
+</div></header>
+<main class="wrap" id="ensaios">
+  <section id="cronograma" aria-labelledby="hinos">
+    <h2 id="hinos">Hinos para ensaiar</h2>
+    <p class="intro">Toque no nome do hino para abrir.</p>
+    <div class="prelude"><strong>Prelúdio: Se Eu Estivesse Lá</strong><p>Primária · antes da reunião</p></div>
+    <ol id="song-list" class="song-list"></ol>
   </section>
 </main>
-<footer class="wrap"><span>✦ Você tem espaço para o Senhor?</span><span>Ala Vila Sônia · Natal 2026</span></footer>
-<noscript><p class="wrap">Ative o JavaScript para abrir o roteiro e as músicas.</p></noscript>
+<noscript><p class="wrap">Ative o JavaScript para abrir as músicas.</p></noscript>
 </body>
 </html>

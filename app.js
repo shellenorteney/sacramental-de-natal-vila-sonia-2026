@@ -1,44 +1,47 @@
 "use strict";
 const $=id=>document.getElementById(id);
-const panel=$("detail"), cards=new Map();
+const cards=new Map();
+let panel;
 let current, dispose=()=>{};
 let pdfModule;
 const bySong=id=>SONGS.find(x=>x.id===id);
 function node(name,text,cls){const e=document.createElement(name);if(text)e.textContent=text;if(cls)e.className=cls;return e;}
 function btn(label,action,cls="button"){const b=node("button",label,cls);b.type="button";b.addEventListener("click",action);return b;}
 function link(label,href,cls="button"){const a=node("a",label,cls);a.href=href;if(href.startsWith("https:")){a.target="_blank";a.rel="noopener noreferrer";}return a;}
-function choose(song,scroll=true){
- if(location.hash!=="#"+song.id+"/partitura")history.pushState(null,"","#"+song.id+"/partitura");
- display(song);
- if(scroll){panel.scrollIntoView({block:"start"});panel.focus({preventScroll:true});}
+const summaries={
+ "noite-feliz":"Coral · 1ª estrofe: mulheres em uníssono; 2ª: homens em uníssono; 3ª: divisão de vozes",
+ estrela:"Coral · mulheres no início, depois todos",
+ maria:"Moças · material em breve"
+};
+function openCard(song,fromLink=false){
+ const card=cards.get(song.id);
+ if(!card.open)card.open=true;
+ for(const [id,other] of cards)if(id!==song.id)other.open=false;
+ if(current!==song){panel=card.querySelector(".practice");display(song);}
+ if(!fromLink&&location.hash!=="#"+song.id+"/partitura")history.replaceState(null,"","#"+song.id+"/partitura");
 }
 for(const song of SONGS){
- const card=btn("",()=>choose(song),"song-card");card.append(node("strong",song.title),node("span",song.group+(song.pending?" · em breve":"")));
- $("song-list").append(card);cards.set(song.id,card);
-}
-const preludio={number:"Prelúdio",title:"Se Eu Estivesse Lá",group:"Primária",topic:"Antes da reunião"};
-for(const song of [preludio,...SONGS]){
- const li=node("li");const text=node("div");text.append(node("h3",song.title),node("p",song.group+" · "+song.topic,"muted"));
- if(song.programNote)text.append(node("p",song.programNote,"muted"));
- if(song.id==="noite-feliz")text.append(node("p","1ª: mulheres em uníssono. 2ª: homens em uníssono. 3ª: opção de segunda voz.","muted"));
- li.append(node("span",song.number,"program-index"),text);
- if(song.id){
-  const a=link(song.pending?"Ver referência":"Ensaiar","#"+song.id+"/partitura");
-  a.setAttribute("aria-label",(song.pending?"Ver referência: ":"Ensaiar ")+song.title);
-  a.addEventListener("click",e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;e.preventDefault();choose(song);});
-  li.append(a);
- }
- $("program-list").append(li);
+ const li=node("li");
+ const card=node("details",null,"song");card.id="hino-"+song.id;
+ const head=node("summary");
+ const lane=node("span");
+ lane.append(node("span",song.number+" · "+song.title,"song-title"),node("span",summaries[song.id]||song.group,"song-group"));
+ const arrow=node("span",null,"arrow");arrow.setAttribute("aria-hidden","true");
+ head.append(lane,arrow);
+ const content=node("div",null,"practice");card.append(head,content);li.append(card);
+ card.addEventListener("toggle",()=>{
+  if(card.open)openCard(song);
+  else if(current===song){
+   dispose();dispose=()=>{};current=null;content.replaceChildren();
+   if(location.hash.slice(1).split("/")[0]===song.id)history.replaceState(null,"","#ensaios");
+  }else content.replaceChildren();
+ });
+ $("song-list").append(li);cards.set(song.id,card);
 }
 function display(song){
  if(current===song)return;
  dispose();dispose=()=>{};current=song;
- for(const [id,card] of cards)card.setAttribute("aria-pressed",String(song?.id===id));
  panel.replaceChildren();
- if(!song){
-  panel.append(node("h2","Qual é a sua parte?"),node("p","Escolha uma música acima para abrir o ensaio.","muted"));return;
- }
- panel.append(node("p",song.group,"eyebrow"),node("h2",song.title));
  if(song.pending){panel.append(node("p",song.pending,"muted"));return;}
  if(song.youtube){
   panel.append(node("p",song.lyrics,"verse"));
@@ -47,35 +50,37 @@ function display(song){
   iframe.title="Gravação de "+song.title+" no YouTube";
   iframe.loading="lazy";iframe.allowFullscreen=true;
   iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.allow="accelerometer; encrypted-media; picture-in-picture; web-share";
-  panel.append(iframe,node("div",null,"score-actions"));
-  panel.lastChild.append(link("Ouvir no YouTube","https://www.youtube.com/watch?v="+song.youtube));
+  panel.append(iframe);
   return;
  }
- if(song.note)panel.append(node("p",song.note,"note"));
  const score=makeScore(song);
  const audioBox=node("div",null,"audio-box");
  const audio=node("audio");audio.controls=true;audio.preload="metadata";
  const status=node("p",null,"note");status.setAttribute("role","status");
- const timingLabel=node("p",null,"note");
  let track=0, raf=0;
+ const choices=[];
  if(song.tracks.length>1){
-  const label=node("label",song.id==="noite-feliz"?"Faixa:":"Voz:","voice-control");
-  const choices=node("select");
-  song.tracks.forEach(([label],i)=>{const o=node("option",label);o.value=i;choices.append(o);});
-  choices.addEventListener("change",()=>useTrack(+choices.value));label.append(choices);audioBox.append(label);
+  const row=node("div",null,"voice-choices");row.setAttribute("role","group");
+  row.setAttribute("aria-label",song.id==="noite-feliz"?"Faixas de Noite Feliz":"Vozes do coral");
+  song.tracks.forEach(([label],i)=>{
+   const short=song.id==="noite-feliz"?(i===0?"Música inteira":"2ª voz · 3ª estrofe"):label;
+   const choice=btn(short,()=>{
+    if(track!==i){useTrack(i);audio.play().catch(()=>{});}
+    else if(audio.paused)audio.play().catch(()=>{});
+    else audio.pause();
+   });
+   choice.setAttribute("aria-label",label);choice.setAttribute("aria-pressed",String(i===0));
+   row.append(choice);choices.push(choice);
+  });
+  audioBox.append(row);
  }
- audioBox.append(audio,timingLabel,status);panel.append(score.element,audioBox);
- if(song.official)panel.append(link("Abrir no hinário oficial",song.official));
- function update(){
-  const key=song.tracks[track][2], m=position(song,key,audio.currentTime);
-  score.follow(m);
-  const label=m.intro?"Introdução":(m.verse?"Estrofe "+m.verse+" · ":"")+"Compasso "+m.bar;
-  if(timingLabel.textContent!==label)timingLabel.textContent=label;
- }
+ audioBox.append(audio,status);panel.append(score.element,audioBox);
+ function update(){score.follow(position(song,song.tracks[track][2],audio.currentTime));}
  function frame(){update();if(!audio.paused&&!audio.ended)raf=requestAnimationFrame(frame);}
  function useTrack(n){
   cancelAnimationFrame(raf);audio.pause();track=n;status.textContent="";
   audio.src=song.tracks[track][1];audio.setAttribute("aria-label",song.tracks[track][0]);
+  choices.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===track)));
   audio.load();update();
  }
  audio.addEventListener("play",()=>{cancelAnimationFrame(raf);frame();});
@@ -146,19 +151,19 @@ function makeScore(song){
  if(iframe){iframe.title="Prévia da partitura oficial de "+song.title;iframe.hidden=true;}
  viewport.append(canvas,cursor);win.append(viewport);
  if(iframe)win.append(iframe);
- const explanation=node("p",song.pdf?"Abrindo a partitura oficial…":"Abra o PDF da cantata para ver o cursor na partitura.","note");
+ const explanation=node("p",null,"note");
  explanation.setAttribute("role","status");
- const actions=node("div",null,"score-actions");
- const file=node("input");file.type="file";file.accept="application/pdf,.pdf";file.hidden=true;
- if(song.pdf)actions.append(link("Baixar PDF oficial",song.pdf));
- const open=btn("Abrir PDF no ensaio",()=>file.click());actions.append(open,file);
- element.append(win,explanation,actions);
- win.hidden=!song.pdf;
+ element.append(win,explanation);win.hidden=true;
  let doc=null,offset=0,active=true,last=null,drawn=0,wanted=0,drawing=false,lastLine=null,gen=0;
  function fallback(){
   if(!active||doc)return;
-  explanation.textContent=song.pdf?"Para usar o cursor: abra o PDF oficial, salve uma cópia e selecione o arquivo em “Abrir PDF no ensaio”. Isso só é necessário uma vez neste navegador.":"Selecione o PDF original da cantata ou o PDF de seis páginas desta música.";
-  if(iframe&&!iframe.src){iframe.src=song.pdf+"#toolbar=0&navpanes=0&view=FitH";iframe.hidden=false;}
+  if(song.pdf&&iframe&&navigator.pdfViewerEnabled!==false){
+   iframe.src=song.pdf+"#toolbar=0&navpanes=0&view=FitH";iframe.hidden=false;win.hidden=false;
+  }else if(song.pdf){
+   explanation.replaceChildren(link("Partitura no hinário",song.pdf,"sheet-link"));
+  }else{
+   explanation.textContent="Use a partitura da cantata entregue ao coral.";
+  }
  }
  async function openPdf(content,source){
   const token=++gen;
@@ -180,14 +185,12 @@ function makeScore(song){
    if(doc)doc.destroy();
    doc=newDoc;offset=localOffset;drawn=0;lastLine=null;
    win.hidden=false;if(iframe){iframe.hidden=true;iframe.removeAttribute("src");}
-   explanation.textContent=song.score==="estrela"?"Dê play para acompanhar os compassos.":"Dê play para acompanhar o cursor pelos compassos. A marcação segue o andamento desta gravação.";
-   if(source==="local"){sessionFiles.set(song.id,content);void cache("write",song.id,content);}
+   explanation.textContent="";
    follow(last||{page:1,intro:true});
   }catch(_){
    if(!active||token!==gen)return;
    fallback();
-   if(source==="local")explanation.textContent="Não consegui abrir essa partitura. Confira se o PDF é desta música.";
-  }finally{if(active&&token===gen)open.disabled=false;}
+  }
  }
  async function paint(){
   if(drawing||!doc||!active||wanted===drawn)return;
@@ -220,9 +223,6 @@ function makeScore(song){
    lastLine=line;win.scrollTop=Math.max(0,viewport.clientHeight*mark.top-16);
   }
  }
- file.addEventListener("change",()=>{
-  const f=file.files?.[0];if(f){open.disabled=true;void openPdf(f,"local");}file.value="";
- });
  (async()=>{
   const cached=sessionFiles.get(song.id)||await cache("read",song.id);
   if(!active||gen)return;
@@ -234,7 +234,7 @@ function makeScore(song){
 function hashchange(){
  const raw=location.hash.slice(1).split("/")[0];
  const song=bySong(raw);
- if(song)display(song);else if(!current)display(null);
+ if(song)openCard(song,true);
 }
 window.addEventListener("hashchange",hashchange);
 window.addEventListener("popstate",hashchange);
