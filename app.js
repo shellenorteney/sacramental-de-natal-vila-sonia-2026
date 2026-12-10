@@ -1,270 +1,242 @@
 "use strict";
-const byId = id => document.getElementById(id);
-const panel = byId("detail");
-let selected = null, selectedMode = "ouvir", cleanup = () => {};
-const rememberedVoice = {};
-const SCORE_TIMES = {
-  "noite-feliz": {
-    times: [2.8,5.58,8.36,11.18,14,16.8,19.62,22.48,25.28,28.06,30.94,33.66,36.52,39.34,42.18,44.98,47.8,50.62,53.5,56.22,59.02,61.88,64.68,67.48,70.26,73.14,75.92,78.72,81.58,84.36,87.18,90.02,92.82,95.6,98.42,101.2,104.08,106.88,109.58,112.42,115.26,118.12,120.88,123.68,126.54,129.34,132.12,135,137.82,140.56,143.4,146.24,149.06,151.86,154.68,157.46,160.3,163.1,165.96,168.66,171.5,174.25,177.05,179.94,182.82,185.66,188.42,191.24,194.06,196.94,199.62,202.44,205.28,208.1,210.9,213.72,216.56,219.4,222.1,225,227.74,230.64,236.24,239,241.86,244.6,247.46,250.24,253.08,255.88,258.74,261.5,264.32,267.14,270,272.74,275.58,278.42,281.28,283.98,286.9,289.72,292.5,295.2,298.1,300.9,303.84],
-    starts: [1,21,41,60,72,93]
-  },
-  "estrela": {
-    times: [4.54,8.64,12.72,16.8,20.86,25,29.08,33.18,37.26,41.34,45.46,49.54,51.58,55.62,59.74,63.84,67.94,72,76.12,80.14,84.32,88.38,92.5,96.58,100.68,104.78,108.86,112.92,117.02,121.1,125.18,127.24,131.34,135.42,139.52,143.62,147.7,151.78,155.88,160.02,164.1,168.16,172.54,176.98,179.08,183.18,187.3,191.48,195.8],
-    starts: [1,11,17,27,36,42]
+const $=id=>document.getElementById(id);
+const panel=$("detail"), cards=new Map();
+let current, dispose=()=>{};
+let pdfModule;
+const bySong=id=>SONGS.find(x=>x.id===id);
+function node(name,text,cls){const e=document.createElement(name);if(text)e.textContent=text;if(cls)e.className=cls;return e;}
+function btn(label,action,cls="button"){const b=node("button",label,cls);b.type="button";b.addEventListener("click",action);return b;}
+function link(label,href,cls="button"){const a=node("a",label,cls);a.href=href;if(href.startsWith("https:")){a.target="_blank";a.rel="noopener noreferrer";}return a;}
+function choose(song,scroll=true){
+ if(location.hash!=="#"+song.id+"/partitura")history.pushState(null,"","#"+song.id+"/partitura");
+ display(song);
+ if(scroll){panel.scrollIntoView({block:"start"});panel.focus({preventScroll:true});}
+}
+for(const song of SONGS){
+ const card=btn("",()=>choose(song),"song-card");card.append(node("strong",song.title),node("span",song.group+(song.pending?" · em breve":"")));
+ $("song-list").append(card);cards.set(song.id,card);
+}
+const preludio={number:"Prelúdio",title:"Se Eu Estivesse Lá",group:"Primária",topic:"Antes da reunião"};
+for(const song of [preludio,...SONGS]){
+ const li=node("li");const text=node("div");text.append(node("h3",song.title),node("p",song.group+" · "+song.topic,"muted"));
+ if(song.programNote)text.append(node("p",song.programNote,"muted"));
+ if(song.id==="noite-feliz")text.append(node("p","1ª: mulheres em uníssono. 2ª: homens em uníssono. 3ª: opção de segunda voz.","muted"));
+ li.append(node("span",song.number,"program-index"),text);
+ if(song.id){
+  const a=link(song.pending?"Ver referência":"Ensaiar","#"+song.id+"/partitura");
+  a.setAttribute("aria-label",(song.pending?"Ver referência: ":"Ensaiar ")+song.title);
+  a.addEventListener("click",e=>{if(e.metaKey||e.ctrlKey||e.altKey||e.shiftKey)return;e.preventDefault();choose(song);});
+  li.append(a);
+ }
+ $("program-list").append(li);
+}
+function display(song){
+ if(current===song)return;
+ dispose();dispose=()=>{};current=song;
+ for(const [id,card] of cards)card.setAttribute("aria-pressed",String(song?.id===id));
+ panel.replaceChildren();
+ if(!song){
+  panel.append(node("h2","Qual é a sua parte?"),node("p","Escolha uma música acima para abrir o ensaio.","muted"));return;
+ }
+ panel.append(node("p",song.group,"eyebrow"),node("h2",song.title));
+ if(song.pending){panel.append(node("p",song.pending,"muted"));return;}
+ if(song.youtube){
+  panel.append(node("p",song.lyrics,"verse"));
+  const iframe=node("iframe",null,"yt");
+  iframe.src="https://www.youtube-nocookie.com/embed/"+song.youtube;
+  iframe.title="Gravação de "+song.title+" no YouTube";
+  iframe.loading="lazy";iframe.allowFullscreen=true;
+  iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.allow="accelerometer; encrypted-media; picture-in-picture; web-share";
+  panel.append(iframe,node("div",null,"score-actions"));
+  panel.lastChild.append(link("Ouvir no YouTube","https://www.youtube.com/watch?v="+song.youtube));
+  return;
+ }
+ if(song.note)panel.append(node("p",song.note,"note"));
+ const score=makeScore(song);
+ const audioBox=node("div",null,"audio-box");
+ const audio=node("audio");audio.controls=true;audio.preload="metadata";
+ const status=node("p",null,"note");status.setAttribute("role","status");
+ const timingLabel=node("p",null,"note");
+ let track=0, raf=0;
+ if(song.tracks.length>1){
+  const label=node("label",song.id==="noite-feliz"?"Faixa:":"Voz:","voice-control");
+  const choices=node("select");
+  song.tracks.forEach(([label],i)=>{const o=node("option",label);o.value=i;choices.append(o);});
+  choices.addEventListener("change",()=>useTrack(+choices.value));label.append(choices);audioBox.append(label);
+ }
+ audioBox.append(audio,timingLabel,status);panel.append(score.element,audioBox);
+ if(song.official)panel.append(link("Abrir no hinário oficial",song.official));
+ function update(){
+  const key=song.tracks[track][2], m=position(song,key,audio.currentTime);
+  score.follow(m);
+  const label=m.intro?"Introdução":(m.verse?"Estrofe "+m.verse+" · ":"")+"Compasso "+m.bar;
+  if(timingLabel.textContent!==label)timingLabel.textContent=label;
+ }
+ function frame(){update();if(!audio.paused&&!audio.ended)raf=requestAnimationFrame(frame);}
+ function useTrack(n){
+  cancelAnimationFrame(raf);audio.pause();track=n;status.textContent="";
+  audio.src=song.tracks[track][1];audio.setAttribute("aria-label",song.tracks[track][0]);
+  audio.load();update();
+ }
+ audio.addEventListener("play",()=>{cancelAnimationFrame(raf);frame();});
+ for(const ev of ["timeupdate","seeked","pause","ended"])audio.addEventListener(ev,update);
+ audio.addEventListener("error",()=>{if(audio.getAttribute("src"))status.textContent="Não consegui carregar o áudio. Confira a conexão ou abra a fonte oficial.";});
+ useTrack(0);
+ dispose=()=>{cancelAnimationFrame(raf);score.close();audio.pause();audio.removeAttribute("src");audio.load();};
+}
+function position(song,key,t){
+ if(key==="estrela"){
+  let i=0;
+  while(i+1<ESTRELA.length&&ESTRELA[i+1][0]<=t)i++;
+  const [begin,page,left,right,top,bottom]=ESTRELA[i];
+  const next=ESTRELA[i+1]?.[0]||begin+4;
+  return {intro:t<begin,page,x:left+(right-left)*clip((t-begin)/(next-begin)),top,height:bottom-top,bar:i+1};
+ }
+ const [wide,rows]=GEOMETRY[song.score];
+ const tm=TIMINGS[key];let k=0;
+ while(k+1<tm.verse.length-1&&tm.verse[k+1]<=t)k++;
+ let total=tm.beats.reduce((a,b)=>a+b,0), beat=clip((t-tm.verse[k])/(tm.verse[k+1]-tm.verse[k]))*total;
+ let i=0;
+ while(i+1<tm.beats.length&&beat>=tm.beats[i])beat-=tm.beats[i++];
+ let j=i;
+ for(const [top,height,bars] of rows){
+  if(j<bars.length-1){
+   const pct=clip(beat/tm.beats[i]);
+   return {intro:t<tm.verse[0],page:1,x:(bars[j]+(bars[j+1]-bars[j])*pct)/wide,top:top/900,height:height/900,bar:i+1,verse:tm.number??k+1};
   }
-};
-const SCORE_ROWS = {
-  'noite-feliz': [[1,.192],[6,.405],[11,.619],[16,.821],[21,.087],[26,.334],[31,.594],[36,.843],[41,.092],[46,.198],[51,.472],[56,.778],[60,.087],[64,.363],[68,.708],[72,.152],[77,.336],[83,.519],[88,.771],[93,.087],[98,.391],[103,.704]],
-  estrela: [[1,.199],[5,.455],[8,.72],[11,.073],[14,.603],[17,.073],[20,.373],[24,.729],[27,.073],[30,.331],[33,.658],[36,.073],[39,.617],[42,.073],[46,.455]]
-};
-const scoreDocs = new Map();
-let pdfEngine;
-function addLocalScore(song, area) {
-  const holder = el('section');
-  const file = el('input'); file.type='file'; file.accept='.pdf,application/pdf'; file.hidden=true;
-  const open = button('Abrir PDF da cantata',()=>file.click(),'primary');
-  const hint = el('p','Selecione o PDF desta música e dê play. O arquivo não é enviado para o site.','subtle');
-  const status = el('p','','hint'); status.setAttribute('role','status'); status.hidden = true;
-  const view = el('div'); view.tabIndex=0; view.hidden=true;
-  view.setAttribute('aria-label','Partitura sincronizada: '+song.title);
-  view.style.cssText='overflow:auto;max-height:60vh;background:white;border:1px solid var(--line);border-radius:10px;margin-top:10px';
-  const surface = el('div'); surface.style.position='relative';
-  const band = el('div'); band.hidden=true; band.setAttribute('aria-hidden','true');
-  band.style.cssText='position:absolute;left:0;right:0;height:5px;border-left:5px solid #276149;background:#27614944;pointer-events:none';
-  surface.append(band);view.append(surface);holder.append(open,file,hint,status,view);area.append(holder);
-  let doc=scoreDocs.get(song.id), wanted={page:1,row:0}, shown=0, last=-1, request=0;
-  function follow(force=false) {
-    if (!holder.isConnected || shown!==wanted.page || (last===wanted.row&&!force)) return;
-    last=wanted.row;band.hidden=!wanted.row;band.style.top=(wanted.row*100)+'%';
-    view.scrollTop=Math.max(0,surface.clientHeight*wanted.row-14);
-  }
-  async function paint() {
-    if(!doc||!holder.isConnected) return;
-    if (shown===wanted.page) { follow(); return; }
-    if (request===wanted.page) return;
-    const pageNum=wanted.page; request=pageNum;
-    try {
-      const page=await doc.pdf.getPage(doc.offset+pageNum);
-      const base=page.getViewport({scale:1});
-      const viewport=page.getViewport({scale:Math.max(1.65,900/base.width)});
-      const canvas=el('canvas');canvas.style.cssText='display:block;width:100%;height:auto';
-      canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);
-      await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
-      if (holder.isConnected && request===pageNum && wanted.page===pageNum) {
-        surface.replaceChildren(canvas,band);shown=pageNum;view.hidden=false;follow(true);
-      }
-    } catch(e) { if(request===pageNum){status.hidden=false;status.textContent='Não consegui mostrar essa página. Tente abrir o PDF novamente.';} }
-    finally { if (request===pageNum) request=0; }
-  }
-  file.addEventListener('change',async()=>{
-    const picked=file.files?.[0]; if(!picked) return;
-    open.disabled=true;status.hidden=false;status.textContent='Abrindo a partitura…';
-    try {
-      const base='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/';
-      if (!pdfEngine) pdfEngine=import(base+'pdf.mjs').catch(e=>{pdfEngine=null;throw e;});
-      const pdfjs=await pdfEngine;pdfjs.GlobalWorkerOptions.workerSrc=base+'pdf.worker.mjs';
-      const pdf=await pdfjs.getDocument({data:new Uint8Array(await picked.arrayBuffer()),isEvalSupported:false}).promise;
-      const offset=pdf.numPages===6?0:pdf.numPages===30?(song.id==='noite-feliz'?9:23):-1;
-      if(offset<0) throw Error('pages');
-      const first=await pdf.getPage(offset+1);
-      const txt=(await first.getTextContent()).items.map(i=>i.str||'').join(' ').toLowerCase().replace(/\s+/g,' ');
-      if(!(song.id==='noite-feliz'?txt.includes('noite feliz'):txt.includes('estrela ainda vai iluminar'))) throw Error('title');
-      if(!holder.isConnected) return;
-      doc={pdf,offset};scoreDocs.set(song.id,doc);request=0;shown=0;status.hidden=true;hint.textContent='Dê play. A página e a linha acompanham o áudio da cantata.';
-      await paint();
-    } catch(e) {status.hidden=false;status.textContent=['pages','title'].includes(e.message)?'Selecione o PDF original da cantata ou o PDF de seis páginas desta música.':'Não consegui abrir esse PDF neste navegador.';}
-    finally {open.disabled=false;file.value='';}
-  });
-  if(doc) {hint.textContent='Dê play. A página e a linha acompanham o áudio da cantata.';requestAnimationFrame(paint);}
-  return (beat,page)=>{
-    const line=SCORE_ROWS[song.id].reduce((y,[m,at])=>m<=beat?at:y,0);
-    wanted={page:page||1,row:line};
-    if(doc) paint();
+  j-=bars.length-1;
+ }
+ throw new Error("Partitura sem posição para compasso "+i);
+}
+function clip(n){return Math.min(1,Math.max(0,n));}
+function getPdf(){
+ if(!pdfModule)pdfModule=import("https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.mjs")
+  .then(m=>{m.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/legacy/build/pdf.worker.mjs";return m;})
+  .catch(e=>{pdfModule=null;throw e;});
+ return pdfModule;
+}
+const sessionFiles=new Map();
+function cache(mode,key,blob){
+ if(!("indexedDB" in window))return Promise.resolve(null);
+ return new Promise(resolve=>{
+  let open;
+  try {open=indexedDB.open("partituras-vila-sonia",1);}catch{return resolve(null);}
+  open.onupgradeneeded=()=>open.result.createObjectStore("pdf");
+  open.onerror=open.onblocked=()=>resolve(null);
+  open.onsuccess=()=>{
+   const db=open.result;
+   try{
+    const tx=db.transaction("pdf",mode==="write"?"readwrite":"readonly");
+    const store=tx.objectStore("pdf");
+    const req=mode==="write"?store.put(blob,key):store.get(key);
+    req.onsuccess=()=>resolve(req.result??null);
+    req.onerror=()=>resolve(null);
+    tx.oncomplete=tx.onabort=()=>db.close();
+   }catch{db.close();resolve(null);}
   };
+ });
 }
-function showScore(song, area) {
-  if (song.group === 'coral') {
-    const reader=el('div');
-    let sync=null, latest=[0,1];
-    showListen(song,area,true,(beat,page)=>{latest=[beat,page];if(sync)sync(beat,page);});
-    area.append(reader);
-    sync=addLocalScore(song,reader);sync(...latest);
-    return;
+function makeScore(song){
+ const element=node("section");element.setAttribute("aria-label","Partitura de "+song.title);
+ const win=node("div",null,"score-window");
+ const viewport=node("div",null,"score-viewport"+(song.score==="estrela"?" multi":""));
+ const canvas=node("canvas");canvas.hidden=true;
+ const cursor=node("div",null,"cursor");cursor.hidden=true;cursor.setAttribute("aria-hidden","true");
+ const iframe=song.pdf?node("iframe",null,"sheet-frame"):null;
+ if(iframe){iframe.title="Prévia da partitura oficial de "+song.title;iframe.hidden=true;}
+ viewport.append(canvas,cursor);win.append(viewport);
+ if(iframe)win.append(iframe);
+ const explanation=node("p",song.pdf?"Abrindo a partitura oficial…":"Abra o PDF da cantata para ver o cursor na partitura.","note");
+ explanation.setAttribute("role","status");
+ const actions=node("div",null,"score-actions");
+ const file=node("input");file.type="file";file.accept="application/pdf,.pdf";file.hidden=true;
+ if(song.pdf)actions.append(link("Baixar PDF oficial",song.pdf));
+ const open=btn("Abrir PDF no ensaio",()=>file.click());actions.append(open,file);
+ element.append(win,explanation,actions);
+ win.hidden=!song.pdf;
+ let doc=null,offset=0,active=true,last=null,drawn=0,wanted=0,drawing=false,lastLine=null,gen=0;
+ function fallback(){
+  if(!active||doc)return;
+  explanation.textContent=song.pdf?"Para usar o cursor: abra o PDF oficial, salve uma cópia e selecione o arquivo em “Abrir PDF no ensaio”. Isso só é necessário uma vez neste navegador.":"Selecione o PDF original da cantata ou o PDF de seis páginas desta música.";
+  if(iframe&&!iframe.src){iframe.src=song.pdf+"#toolbar=0&navpanes=0&view=FitH";iframe.hidden=false;}
+ }
+ async function openPdf(content,source){
+  const token=++gen;
+  try{
+   const engine=await getPdf();
+   const payload=source==="remote"?{url:content,disableRange:true,disableStream:true}:{data:new Uint8Array(await content.arrayBuffer())};
+   const newDoc=await engine.getDocument({...payload,isEvalSupported:false}).promise;
+   if(!active||token!==gen){newDoc.destroy();return;}
+   const localOffset=song.score==="estrela"?(newDoc.numPages===30?23:newDoc.numPages===6?0:-1):(newDoc.numPages===1?0:-1);
+   if(localOffset<0){await newDoc.destroy();throw Error("Páginas incorretas.");}
+   if(source!=="remote"){
+    const first=await newDoc.getPage(localOffset+1);
+    const raw=(await first.getTextContent()).items.map(i=>i.str||"").join(" ");
+    const norm=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ");
+    const titles={noite:"noite feliz",estrela:"estrela ainda vai iluminar",menino:"quem e o menino",mundo:"mundo feliz",emanuel:"emanuel"};
+    if(!norm(raw).includes(titles[song.score])){await newDoc.destroy();throw Error("Título incorreto.");}
+   }
+   if(!active||token!==gen){newDoc.destroy();return;}
+   if(doc)doc.destroy();
+   doc=newDoc;offset=localOffset;drawn=0;lastLine=null;
+   win.hidden=false;if(iframe){iframe.hidden=true;iframe.removeAttribute("src");}
+   explanation.textContent=song.score==="estrela"?"Dê play para acompanhar os compassos.":"Dê play para acompanhar o cursor pelos compassos. A marcação segue o andamento desta gravação.";
+   if(source==="local"){sessionFiles.set(song.id,content);void cache("write",song.id,content);}
+   follow(last||{page:1,intro:true});
+  }catch(_){
+   if(!active||token!==gen)return;
+   fallback();
+   if(source==="local")explanation.textContent="Não consegui abrir essa partitura. Confira se o PDF é desta música.";
+  }finally{if(active&&token===gen)open.disabled=false;}
+ }
+ async function paint(){
+  if(drawing||!doc||!active||wanted===drawn)return;
+  drawing=true;const page=wanted, token=gen;
+  try{
+   const p=await doc.getPage(page+offset);
+   const base=p.getViewport({scale:1});
+   const vp=p.getViewport({scale:Math.max(1.5,950/base.width)});
+   const next=node("canvas");
+   next.width=Math.ceil(vp.width);next.height=Math.ceil(vp.height);
+   await p.render({canvasContext:next.getContext("2d"),viewport:vp}).promise;
+   if(!active||token!==gen)return;
+   viewport.querySelector("canvas").replaceWith(next);
+   drawn=page;lastLine=null;
+   if(last)follow(last);
+  }catch(_){if(active&&token===gen){drawn=wanted;explanation.textContent="Não consegui mostrar esta página do PDF.";} }
+  finally{drawing=false;if(active&&doc&&wanted!==drawn)void paint();}
+ }
+ function follow(mark){
+  if(!mark)return;
+  last=mark;wanted=mark.page;
+  if(!doc||drawn!==wanted){cursor.hidden=true;if(doc)void paint();return;}
+  cursor.hidden=!!mark.intro;
+  if(mark.intro)return;
+  cursor.style.left=mark.x*100+"%";
+  cursor.style.top=mark.top*100+"%";
+  cursor.style.height=mark.height*100+"%";
+  const line=wanted+":"+mark.top;
+  if(line!==lastLine){
+   lastLine=line;win.scrollTop=Math.max(0,viewport.clientHeight*mark.top-16);
   }
-  showListen(song,area);
-  area.append(el('p','Partitura oficial. Passe as páginas manualmente enquanto ensaia.','bodycopy'));
-  const officialPdf = {
-    emanuel: 'https://assets.churchofjesuschrist.org/4u/w4/4uw40c0zch0obygt9c3shtvqogd4mld0cxgc9x9z/o_come_o_come_emmanuel.pdf',
-    menino: 'https://assets.churchofjesuschrist.org/58/9f/589fedbe0cb311efb8f9eeeeac1e6f4bd4ca924c/what_child_is_this.pdf'
-  }[song.id];
-  if (officialPdf) {
-    const frame=el('iframe');frame.title='Partitura oficial: '+song.title;frame.src=officialPdf;
-    frame.style.cssText='display:block;width:100%;height:55vh;border:1px solid var(--line);margin:10px 0;border-radius:10px';
-    area.append(frame,link('Abrir PDF se não carregar',officialPdf));
-  }
+ }
+ file.addEventListener("change",()=>{
+  const f=file.files?.[0];if(f){open.disabled=true;void openPdf(f,"local");}file.value="";
+ });
+ (async()=>{
+  const cached=sessionFiles.get(song.id)||await cache("read",song.id);
+  if(!active||gen)return;
+  if(cached){await openPdf(cached,"cache");return;}
+  if(song.pdf)await openPdf(song.pdf,"remote");else fallback();
+ })();
+ return {element,follow,close(){active=false;gen++;if(doc)doc.destroy();}};
 }
-function el(tag, text, cls) {
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  if (cls) node.className = cls;
-  return node;
+function hashchange(){
+ const raw=location.hash.slice(1).split("/")[0];
+ const song=bySong(raw);
+ if(song)display(song);else if(!current)display(null);
 }
-function button(label, action, cls) {
-  const b = el("button", label, cls); b.type = "button";
-  b.addEventListener("click", action);
-  return b;
-}
-function link(label, href, primary = false) {
-  const a = el("a", label + (href.startsWith("https:") ? " ↗" : ""), primary ? "button primary" : "button");
-  a.href = href;
-  if (href.startsWith("https:")) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
-  return a;
-}
-function select(song, mode) {
-  const hash = "#" + song.id + "/" + mode;
-  if (location.hash !== hash) history.pushState(null, "", hash);
-  render(song, mode);
-  panel.focus({preventScroll:true});
-  if (innerWidth <= 690 && panel.scrollIntoView) panel.scrollIntoView({block:"start"});
-}
-for (const song of MUSICAS) {
-  const card = el("article", "", "song"); card.id = "card-" + song.id;
-  const label = el("div");
-  label.append(el("h3", song.title), el("p", song.credit));
-  const actions = el("div", "", "actions");
-  const listen = button("Ouvir", () => select(song,"ouvir"), "primary");
-  const lyrics = button("Só a letra", () => select(song,"letra"));
-  listen.setAttribute("aria-label","Ouvir " + song.title);
-  lyrics.setAttribute("aria-label","Só a letra: " + song.title);
-  const score = button("Partitura", () => select(song,"partitura"));
-  score.setAttribute("aria-label","Partitura: " + song.title);
-  actions.append(listen,score,lyrics); card.append(label,actions);
-  byId(song.group === "coral" ? "coral-list" : "groups-list").append(card);
-}
-
-function render(song, mode) {
-  cleanup(); cleanup = () => {};
-  selected = song; selectedMode = mode;
-  for (const other of MUSICAS) byId("card-"+other.id).classList.toggle("active", song === other);
-  if (!song) {
-    panel.replaceChildren(el("p","GUIA DE ENSAIO","overline"),el("h2","Qual é a tua parte?"),el("p","Selecione uma música ao lado. Abra o áudio pra praticar ou vá direto pra letra.","bodycopy"));
-    return;
-  }
-  const header = el("p",song.group === "coral" ? "ENSAIO DO CORAL" : "APRESENTAÇÃO EM GRUPO","overline");
-  const title = el("h2",song.title);
-  const rail = el("div","","detail-nav"); rail.setAttribute("aria-label","Modo de ensaio");
-  for (const [key,label] of [["ouvir","Ouvir"],["partitura","Partitura"],["letra","Só a letra"]]) {
-    const tab = button(label,() => select(song,key));
-    tab.setAttribute("aria-pressed",String(key===mode)); rail.append(tab);
-  }
-  const content = el("div");
-  const back = el("a","↑ Voltar às músicas","back-list"); back.href="#"+song.group;
-  panel.replaceChildren(header,title,el("p",song.credit,"subtle"),rail,content,back);
-  if (mode === "letra") return showLyrics(song,content);
-  if (mode === "partitura") return showScore(song,content);
-  showListen(song,content);
-}
-function showLyrics(song, area) {
-  if (song.lyricsText) area.append(el("p",song.lyricsText,"lyric-text"));
-  if (song.lyricsFile) area.append(link("Abrir a letra",song.lyricsFile,true));
-  if (song.lyricsLink) {
-    const source = new URL(song.lyricsLink);
-    const isHymnal = source.protocol === "https:" && source.hostname === "www.churchofjesuschrist.org";
-    if (isHymnal && !song.lyricsText && !song.lyricsFile) {
-      if (source.pathname.includes("/hymns-for-home-and-church/")) source.hash = "lyrics-tab";
-      const frame = el("iframe");
-      frame.title = "Letra no hinário oficial: " + song.title;
-      frame.referrerPolicy = "no-referrer";
-      frame.style.cssText = "display:block;width:100%;height:clamp(380px,66vh,620px);border:1px solid var(--line);border-radius:10px;background:white;margin:12px 0";
-      frame.src = source.href;
-      if (song.id === "noite-feliz" && song.lyricsHint) area.append(el("p",song.lyricsHint,"subtle"));
-      area.append(frame,link("Abrir no hinário se não carregar",song.lyricsLink));
-    } else {
-      if (song.lyricsHint) area.append(el("p",song.lyricsHint,"bodycopy"));
-      area.append(link(song.lyricsLabel || "Abrir a letra",song.lyricsLink,true));
-    }
-  }
-  if (!song.lyricsText && !song.lyricsFile && !song.lyricsLink)
-    area.append(el("p","A letra do arranjo ainda não foi adicionada.","hint"));
-}
-function showListen(song,area,compass=false,onBeat=null) {
-  const tracks = song.voices.length ? song.voices : (song.recording ? [["Gravação oficial",song.recording]] : []);
-  if (song.note) area.append(el("p",song.note,"bodycopy"));
-  if (tracks.length) makePlayer(song,area,tracks,compass,onBeat);
-  if (song.listen) {
-    const remote = el("div","","remote");
-    remote.append(link(song.listenLabel || "Ouvir na fonte",song.listen,!tracks.some(x=>x[1])));
-    area.append(remote);
-    if (song.listenHint) area.append(el("p",song.listenHint,"status"));
-  }
-  if (!song.listen && !tracks.length) area.append(el("p","O áudio ainda não foi adicionado.","hint"));
-}
-function makePlayer(song,area,tracks,compass,onBeat) {
-  const voices = el("div","","voice-list"); voices.setAttribute("aria-label","Faixas de áudio");
-  const audio = el("audio"); audio.controls = true; audio.preload = "metadata";
-  audio.setAttribute("aria-label","Áudio de ensaio");
-  const controls = el("div","","transport");
-  const status = el("p","","hint"); status.setAttribute("role","status");
-  const speedLabel = el("label","Velocidade");
-  const speed = el("select");
-  for (const v of ["0.75","0.9","1","1.1"]) {
-    const opt = el("option",v.replace(".",",")+"×");opt.value=v;opt.selected=v==="1";speed.append(opt);
-  }
-  speedLabel.append(speed);
-  speed.addEventListener("change",() => { audio.playbackRate = Number(speed.value); });
-  controls.append(speedLabel);
-  const counter = el("p","","hint");
-  const score = compass ? SCORE_TIMES[song.id] : null;
-  let synchronized = false;
-  function updateCounter() {
-    if (!score) return;
-    if (!synchronized) { counter.textContent = "Esta faixa de referência não tem contagem sincronizada."; return; }
-    const beat = score.times.reduce((i,t,j) => t <= audio.currentTime + 0.05 ? j : i, -1) + 1;
-    const page = score.starts.reduce((i,n,j) => n <= beat ? j : i, -1) + 1;
-    if (onBeat) onBeat(beat,page);
-    counter.textContent = beat ? "Compasso " + beat + " · Página " + page + " da partitura" : "Antes do compasso 1 · Página 1 da partitura";
-  }
-  audio.addEventListener("timeupdate", updateCounter);
-  audio.addEventListener("seeked", updateCounter);
-  const states = tracks.map(([label], index) => {
-    const b = button(label,() => changeTrack(index));
-    b.setAttribute("aria-pressed","false");voices.append(b);return b;
-  });
-  function changeTrack(index) {
-    const [name,source] = tracks[index];
-    rememberedVoice[song.id] = index;
-    audio.pause();
-    audio.removeAttribute("src");
-    audio.load();
-    audio.playbackRate = Number(speed.value);
-    synchronized = Boolean(source && !source.startsWith("https:"));
-    updateCounter();
-    states.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));
-    audio.hidden = controls.hidden = !source;
-    audio.setAttribute("aria-label","Áudio de ensaio: "+name);
-    status.textContent = source ? "" : "A guia de " + name.toLocaleLowerCase("pt-BR") + " ainda não está neste site.";
-    if (source) { audio.src = source; audio.load(); }
-  }
-  audio.addEventListener("error",() => {
-    if (audio.getAttribute("src")) status.textContent = "Não foi possível carregar esta faixa. Confira sua conexão ou tente a fonte alternativa, se disponível.";
-  });
-  cleanup = () => {audio.pause();audio.removeAttribute("src");audio.load();};
-  area.append(voices,audio);
-  if (score) area.append(counter);
-  area.append(controls,status);
-  const available = song.group === "coral" ? 0 : tracks.findIndex(t=>t[1]);
-  changeTrack(rememberedVoice[song.id] ?? (available < 0 ? 0 : available));
-}
-
-function readHash() {
-  const [id, mode] = location.hash.slice(1).split("/");
-  const song = MUSICAS.find(s=>s.id===id);
-  if (song) render(song,["letra","partitura"].includes(mode)?mode:"ouvir");
-  else if (!selected || !["coral","grupos","ensaios"].includes(id)) render(null,"ouvir");
-}
-window.addEventListener("popstate",readHash);
-window.addEventListener("hashchange",() => {
-  const [id,mode] = location.hash.slice(1).split("/");
-  if (selected?.id !== id || selectedMode !== mode) readHash();
-});
-readHash();
+window.addEventListener("hashchange",hashchange);
+window.addEventListener("popstate",hashchange);
+current=undefined;
+hashchange();
